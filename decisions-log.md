@@ -51,10 +51,21 @@ The screen uses an 80s palette of oranges and browns. The forms sit in the centr
 
 **Date:** 3 December 2026
 
-With more time, the checks would grow into visual testing, a richer end-to-end suite, mutation testing with Stryker, and further validation such as performance and accessibility checks. For this challenge the rules stay smaller:
+With more time, the checks would grow into visual testing, a richer end-to-end suite, mutation testing with Stryker, and further validation such as performance and accessibility checks. Storybook would also be added to manage UI component design and review. For this challenge the rules stay smaller:
 
 - Linting rules are strict.
 - Tests cover the code at a high value, so a change that flips a condition, drops a branch, or alters a user-visible result fails a test. That resistance comes from how the tests are written. A mutation runner such as Stryker is not installed; it is too costly for this challenge.
 - React coding standards apply, backed by the `react-docs` MCP server (`react-docs-mcp`) so the agent can look up react.dev while building.
 - UI design follows a mobile-friendly policy, so small screen sizes are taken into account.
 - The interface stays as accessible as possible.
+
+## 7. Plan the build
+
+**Date:** 3 December 2026
+
+The next step was a plan for how to solve the challenge. `plan.md` was written with an agent around how the project should be built, and the scope stays small so the work fits the time available.
+
+Earlier projects used Nx and a smart/dumb split for Angular components. The usual way to structure a React app is unfamiliar here, so this one keeps smart and dumb together in the same components. Data interactions go through a Redux Toolkit store: a slice and a thunk. The screen is split into smaller containers so the pieces stay maintainable.
+
+A separate agent then reviewed `plan.md` against `CHALLENGE.md` to check the plan followed the brief. The usual flow for this process is research, then solution design, then execution planning, then implementation.
+
