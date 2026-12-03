@@ -1,5 +1,25 @@
 import "@testing-library/jest-dom/vitest";
 
+// jsdom does not implement layout APIs that Mantine's select uses to open
+// and move the highlighted option.
+globalThis.ResizeObserver = class ResizeObserver {
+  observe(): void {
+    // No layout to observe in jsdom.
+  }
+
+  unobserve(): void {
+    // No layout to observe in jsdom.
+  }
+
+  disconnect(): void {
+    // No layout to observe in jsdom.
+  }
+};
+
+Element.prototype.scrollIntoView = () => {
+  // No layout to scroll in jsdom.
+};
+
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({
