@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import App from "./App.tsx";
+import { theme } from "./theme.ts";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import "./index.css";
@@ -12,13 +13,22 @@ async function enableMocking() {
   return worker.start({ onUnhandledRequest: "bypass" });
 }
 
-enableMocking().then(() => {
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <MantineProvider>
-        <Notifications position="top-right" />
-        <App />
-      </MantineProvider>
-    </StrictMode>,
-  );
-});
+const root = document.getElementById("root");
+if (!root) {
+  throw new Error("Root element #root is missing.");
+}
+
+enableMocking()
+  .then(() => {
+    createRoot(root).render(
+      <StrictMode>
+        <MantineProvider theme={theme}>
+          <Notifications position="top-right" />
+          <App />
+        </MantineProvider>
+      </StrictMode>,
+    );
+  })
+  .catch((error: unknown) => {
+    console.error(error);
+  });

@@ -1,1 +1,6 @@
 /* App styles. Keep this import after the Mantine stylesheets. */
+
+body {
+  background-color: var(--mantine-color-sepia-0);
+  color: var(--mantine-color-bark-8);
+}

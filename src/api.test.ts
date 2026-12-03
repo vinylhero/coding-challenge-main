@@ -22,9 +22,9 @@ describe("createParty", () => {
     await expect(
       createParty({ body: { ...validLegalEntity, email: "not-an-email" } }),
     ).rejects.toMatchObject({
-      errors: expect.arrayContaining([
+      errors: [
         { field: "email", message: "email must be a valid email address." },
-      ]),
+      ],
     });
   });
 
@@ -34,12 +34,12 @@ describe("createParty", () => {
         body: { ...validLegalEntity, email: "taken@example.com" },
       }),
     ).rejects.toMatchObject({
-      errors: expect.arrayContaining([
+      errors: [
         {
           field: "email",
           message: "A party with this email already exists.",
         },
-      ]),
+      ],
     });
   });
 

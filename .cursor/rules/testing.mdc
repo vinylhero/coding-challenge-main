@@ -1,0 +1,26 @@
+---
+description: High-value tests that fail when behavior changes
+alwaysApply: true
+---
+
+# Tests
+
+Write Vitest and Testing Library tests that fail when behavior changes. Do not add Stryker or any other mutation runner.
+
+A test is strong enough when deleting the branch, flipping the condition, or changing the user-visible result makes it fail.
+
+- Assert the outcome a user or caller observes: role and accessible name, exact error field and message, returned id, status.
+- Cover each branch that changes behavior, including the boundary (empty, maximum length, one character off, duplicate, server failure).
+- Keep input in the test when the assertion depends on it. A test that only checks `rejects.toBeTruthy()` still passes if the message or field is wrong.
+- Query with `getByRole` and an accessible name. Do not use snapshots as the only assertion.
+- Do not assert private helpers, call counts, or styles unless the style is the behavior.
+
+```typescript
+// ❌ BAD — still passes if the copy or the field is wrong
+await expect(createParty({ body: invalid })).rejects.toBeTruthy();
+
+// ✅ GOOD — fails if this branch's message changes or disappears
+await expect(createParty({ body: invalid })).rejects.toMatchObject({
+  errors: [{ field: "email", message: "email must be a valid email address." }],
+});
+```

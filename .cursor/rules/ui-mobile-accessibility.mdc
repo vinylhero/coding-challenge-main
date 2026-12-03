@@ -1,0 +1,21 @@
+---
+description: Mobile-friendly layout and accessibility for UI
+alwaysApply: true
+---
+
+# Mobile layout and accessibility
+
+Design for a narrow screen first, then widen. The page must be usable at 320px wide with no horizontal scrolling. Stack form fields in one column on small screens. Keep the primary action visible without sideways movement.
+
+Touch targets are at least 24 by 24 CSS pixels, with space between them. Text wraps. Spacing and type use the theme scale rather than a fixed desktop width.
+
+Accessibility is part of the screen, not a follow-up:
+
+- Prefer native elements (`button`, `label`, `fieldset`) and an accessible name on every control.
+- Associate each error with its field. Submit failures use a live region (`role="alert"` or `aria-live="assertive"`) so the message is announced.
+- Keyboard users can reach and operate every control. Focus stays in view.
+- Do not rely on colour alone. The sepia, ember, and bark palette must keep readable contrast for text and errors.
+- Animations, including notification fireworks, honor `prefers-reduced-motion: reduce`.
+- `eslint-plugin-jsx-a11y-x` strict must pass. Also check the rendered result, because lint only sees static JSX.
+
+When a UI change is verified in the browser, include a 320px-wide pass of the flow you changed.

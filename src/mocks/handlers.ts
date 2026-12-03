@@ -16,8 +16,8 @@ const UK_POSTCODE_RE = /^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COMPANY_REG_RE = /^[A-Za-z0-9]{8}$/;
 
-function isPresent(value: unknown): boolean {
-  return value !== undefined && value !== null && value !== "";
+function isPresent(value: string | undefined): value is string {
+  return value !== undefined && value !== "";
 }
 
 // Always-required fields are validated declaratively. The polymorphic, per-type
@@ -44,20 +44,21 @@ const partySchema = z
     companyRegistrationNumber: z.string().optional(),
   })
   .superRefine((data, ctx) => {
-    const add = (field: string, message: string) =>
+    const add = (field: string, message: string) => {
       ctx.addIssue({ code: "custom", path: [field], message });
+    };
 
     if (data.type === "Natural Person") {
       if (!isPresent(data.fullName)) {
         add("fullName", "fullName is required.");
-      } else if (data.fullName!.length > 140) {
+      } else if (data.fullName.length > 140) {
         add("fullName", "fullName must be at most 140 characters.");
       }
 
       if (!isPresent(data.dateOfBirth)) {
         add("dateOfBirth", "dateOfBirth is required.");
       } else {
-        const dob = data.dateOfBirth!;
+        const dob = data.dateOfBirth;
         if (!ISO_DATE_RE.test(dob)) {
           add("dateOfBirth", "dateOfBirth must be an ISO date (YYYY-MM-DD).");
         } else if (Number.isNaN(Date.parse(dob))) {
@@ -79,10 +80,10 @@ const partySchema = z
           "companyRegistrationNumber must not be set for a Natural Person.",
         );
       }
-    } else if (data.type === "Legal Entity") {
+    } else {
       if (!isPresent(data.registeredName)) {
         add("registeredName", "registeredName is required.");
-      } else if (data.registeredName!.length > 160) {
+      } else if (data.registeredName.length > 160) {
         add("registeredName", "registeredName must be at most 160 characters.");
       }
 
@@ -91,7 +92,7 @@ const partySchema = z
           "companyRegistrationNumber",
           "companyRegistrationNumber is required.",
         );
-      } else if (!COMPANY_REG_RE.test(data.companyRegistrationNumber!)) {
+      } else if (!COMPANY_REG_RE.test(data.companyRegistrationNumber)) {
         add(
           "companyRegistrationNumber",
           "companyRegistrationNumber must be 8 alphanumeric characters.",

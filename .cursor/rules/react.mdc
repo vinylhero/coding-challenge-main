@@ -1,0 +1,31 @@
+---
+description: React coding standards backed by the react.dev docs server
+alwaysApply: true
+---
+
+# React
+
+Use function components and hooks. Follow current react.dev guidance.
+
+Before using a React API you are not certain about (effects, refs, transitions, compiler constraints, context), look it up with the `react-docs` MCP server: `search_react_docs`, then `get_doc` for the page. Prefer that over memory when the API has changed.
+
+- One component per concern. Colocate its test next to it (`App.tsx` / `App.test.tsx`).
+- Custom hooks hold reusable stateful logic. Name them `use…`.
+- Do not define a component inside another component.
+- Effects synchronize with an external system. Derived values are computed during render.
+- The hooks rules in the strict ESLint config are mandatory.
+
+```tsx
+// ❌ BAD — component recreated every render
+function Form() {
+  function SubmitButton() {
+    return <button type="submit">Save</button>;
+  }
+  return <SubmitButton />;
+}
+
+// ✅ GOOD
+function SubmitButton() {
+  return <button type="submit">Save</button>;
+}
+```

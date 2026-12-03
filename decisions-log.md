@@ -40,3 +40,21 @@ An agent was asked about a React Native library that could support that, and it 
 The agent should prove the project still builds, tests, and lints after each change, rather than relying on a visual pass alone. ESLint is the lint step in that loop: a cheap, repeatable check the agent can run locally so problems show up before the work is treated as done.
 
 Those checks are one command, `npm run check`, which stops at the first failure and runs lint, then Vitest, then the production build. `AGENTS.md` tells the agent to run that script whenever a change needs to be confirmed.
+
+## 5. Set the main UI design
+
+**Date:** 3 December 2026
+
+The screen uses an 80s palette of oranges and browns. The forms sit in the centre of the window.
+
+## 6. Set ground rules for the repo
+
+**Date:** 3 December 2026
+
+With more time, the checks would grow into visual testing, a richer end-to-end suite, mutation testing with Stryker, and further validation such as performance and accessibility checks. For this challenge the rules stay smaller:
+
+- Linting rules are strict.
+- Tests cover the code at a high value, so a change that flips a condition, drops a branch, or alters a user-visible result fails a test. That resistance comes from how the tests are written. A mutation runner such as Stryker is not installed; it is too costly for this challenge.
+- React coding standards apply, backed by the `react-docs` MCP server (`react-docs-mcp`) so the agent can look up react.dev while building.
+- UI design follows a mobile-friendly policy, so small screen sizes are taken into account.
+- The interface stays as accessible as possible.

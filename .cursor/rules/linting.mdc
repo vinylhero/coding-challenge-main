@@ -1,0 +1,23 @@
+---
+description: Strict TypeScript, React, and accessibility linting
+alwaysApply: true
+---
+
+# Linting
+
+Lint with the strict configs in `eslint.config.js`. `npm run check` runs lint first and stops on failure.
+
+- TypeScript: `strictTypeChecked` and `stylisticTypeChecked`, with `"strict": true` in the tsconfigs.
+- React: `@eslint-react/eslint-plugin` `strict-type-checked` (hooks rules included).
+- Accessibility: `eslint-plugin-jsx-a11y-x` `strict`.
+
+Do not weaken or disable a rule to get a green check. Fix the code. `src/generated` stays ignored.
+
+```typescript
+// ❌ BAD — silencing a real unused value
+const id = createId();
+void id;
+
+// ✅ GOOD — use it, or don't create it
+expect(createId()).toMatch(/^party_/);
+```
