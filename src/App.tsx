@@ -17,10 +17,16 @@ export default function App() {
   const [postcode, setPostcode] = useState("");
   const [fullName, setFullName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [registeredName, setRegisteredName] = useState("");
+  const [companyRegistrationNumber, setCompanyRegistrationNumber] =
+    useState("");
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
   }
+
+  const showNaturalPersonFields = partyType === "Natural Person";
+  const showLegalEntityFields = partyType === "Legal Entity";
 
   return (
     <Box component="main" mih="100dvh" py="xl" bg="sepia.0">
@@ -35,7 +41,7 @@ export default function App() {
               onChange={setPartyType}
               allowDeselect={false}
             />
-            {partyType === "Natural Person" ? (
+            {showNaturalPersonFields || showLegalEntityFields ? (
               <>
                 <TextInput
                   label="Email address"
@@ -52,21 +58,42 @@ export default function App() {
                     setPostcode(event.currentTarget.value);
                   }}
                 />
-                <TextInput
-                  label="Full name"
-                  value={fullName}
-                  onChange={(event) => {
-                    setFullName(event.currentTarget.value);
-                  }}
-                />
-                <TextInput
-                  label="Date of birth"
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={(event) => {
-                    setDateOfBirth(event.currentTarget.value);
-                  }}
-                />
+                {showNaturalPersonFields ? (
+                  <>
+                    <TextInput
+                      label="Full name"
+                      value={fullName}
+                      onChange={(event) => {
+                        setFullName(event.currentTarget.value);
+                      }}
+                    />
+                    <TextInput
+                      label="Date of birth"
+                      type="date"
+                      value={dateOfBirth}
+                      onChange={(event) => {
+                        setDateOfBirth(event.currentTarget.value);
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <TextInput
+                      label="Registered name"
+                      value={registeredName}
+                      onChange={(event) => {
+                        setRegisteredName(event.currentTarget.value);
+                      }}
+                    />
+                    <TextInput
+                      label="Company registration number"
+                      value={companyRegistrationNumber}
+                      onChange={(event) => {
+                        setCompanyRegistrationNumber(event.currentTarget.value);
+                      }}
+                    />
+                  </>
+                )}
                 <Button type="submit">Create party</Button>
               </>
             ) : null}
