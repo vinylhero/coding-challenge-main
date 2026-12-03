@@ -25,6 +25,125 @@ async function choosePartyType(
   );
 }
 
+async function pasteValue(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  value: string,
+) {
+  if (value === "") {
+    return;
+  }
+  await user.click(element);
+  await user.paste(value);
+}
+
+async function fillNaturalPerson(
+  user: ReturnType<typeof userEvent.setup>,
+  overrides: Partial<{
+    email: string;
+    postcode: string;
+    fullName: string;
+    dateOfBirth: string;
+  }> = {},
+) {
+  const values = {
+    email: "ada@example.com",
+    postcode: "SW1A 1AA",
+    fullName: "Ada Lovelace",
+    dateOfBirth: "1815-12-10",
+    ...overrides,
+  };
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Email address" }),
+    values.email,
+  );
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Postcode" }),
+    values.postcode,
+  );
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Full name" }),
+    values.fullName,
+  );
+  await pasteValue(
+    user,
+    screen.getByLabelText("Date of birth"),
+    values.dateOfBirth,
+  );
+}
+
+async function fillLegalEntity(
+  user: ReturnType<typeof userEvent.setup>,
+  overrides: Partial<{
+    email: string;
+    postcode: string;
+    registeredName: string;
+    companyRegistrationNumber: string;
+  }> = {},
+) {
+  await choosePartyType(user, "Legal Entity");
+  const values = {
+    email: "ada@example.com",
+    postcode: "SW1A 1AA",
+    registeredName: "Acme Ltd",
+    companyRegistrationNumber: "AB123456",
+    ...overrides,
+  };
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Email address" }),
+    values.email,
+  );
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Postcode" }),
+    values.postcode,
+  );
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Registered name" }),
+    values.registeredName,
+  );
+  await pasteValue(
+    user,
+    screen.getByRole("textbox", { name: "Company registration number" }),
+    values.companyRegistrationNumber,
+  );
+}
+
+async function submitParty(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Create party" }));
+}
+
+function issueTexts(input: HTMLElement): string[] {
+  const describedBy = input.getAttribute("aria-describedby");
+  if (describedBy === null) {
+    return [];
+  }
+  const error = describedBy
+    .split(/\s+/)
+    .filter((id) => id.length > 0)
+    .map((id) => document.getElementById(id))
+    .find((element): element is HTMLElement => element instanceof HTMLElement);
+  if (error === undefined) {
+    return [];
+  }
+  return Array.from(error.children, (child) => child.textContent);
+}
+
+function expectFieldMessage(input: HTMLElement, message: string) {
+  expect(input).toBeInvalid();
+  expect(input).toHaveAccessibleDescription(message);
+}
+
+function expectSeparateFieldIssues(input: HTMLElement, messages: string[]) {
+  expect(input).toBeInvalid();
+  expect(issueTexts(input)).toEqual(messages);
+}
+
 describe("App", () => {
   it("renders the 'Create party' heading", () => {
     renderApp();
@@ -232,5 +351,265 @@ describe("App", () => {
       screen.queryByRole("textbox", { name: "Full name" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Date of birth")).not.toBeInTheDocument();
+  });
+
+  it("shows the email format message when the email field is blank", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { email: "" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Email address" }),
+      "email must be a valid email address.",
+    );
+  });
+
+  it("shows the max-length and format messages as separate issues on an over-long invalid email", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const email = "a".repeat(255);
+    await fillNaturalPerson(user, { email });
+    await submitParty(user);
+
+    expectSeparateFieldIssues(
+      screen.getByRole("textbox", { name: "Email address" }),
+      [
+        "email must be at most 254 characters.",
+        "email must be a valid email address.",
+      ],
+    );
+  });
+
+  it("shows only the max-length message for an over-long email that matches the format", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const email = `${"a".repeat(250)}@b.co`;
+    expect(email.length).toBeGreaterThan(254);
+    expect(email).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    await fillNaturalPerson(user, { email });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Email address" }),
+      "email must be at most 254 characters.",
+    );
+  });
+
+  it("shows the postcode pattern message when the postcode field is blank", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { postcode: "" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Postcode" }),
+      "postcode must be a valid UK postcode.",
+    );
+  });
+
+  it("shows the max-length and pattern messages as separate issues on an over-long postcode", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { postcode: "SW1A 1AAA" });
+    await submitParty(user);
+
+    expectSeparateFieldIssues(screen.getByRole("textbox", { name: "Postcode" }), [
+      "postcode must be at most 8 characters.",
+      "postcode must be a valid UK postcode.",
+    ]);
+  });
+
+  it("shows the postcode pattern message for NOPE", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { postcode: "NOPE" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Postcode" }),
+      "postcode must be a valid UK postcode.",
+    );
+  });
+
+  it("shows the full name required message when the field is blank", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { fullName: "" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Full name" }),
+      "fullName is required.",
+    );
+  });
+
+  it("accepts a full name that is a single space", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { fullName: " " });
+    await submitParty(user);
+
+    const fullName = screen.getByRole("textbox", { name: "Full name" });
+    expect(fullName).toHaveValue(" ");
+    expect(fullName).toBeValid();
+    expect(screen.queryByText("fullName is required.")).not.toBeInTheDocument();
+  });
+
+  it("shows the full name max-length message when the name is longer than 140 characters", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { fullName: "a".repeat(141) });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Full name" }),
+      "fullName must be at most 140 characters.",
+    );
+  });
+
+  it("shows the date of birth required message when the field is blank", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { dateOfBirth: "" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByLabelText("Date of birth"),
+      "dateOfBirth is required.",
+    );
+  });
+
+  it("shows the past-date message when the date of birth is not in the past", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const dateOfBirth = "2999-01-01";
+    expect(Date.parse(dateOfBirth) >= Date.now()).toBe(true);
+    await fillNaturalPerson(user, { dateOfBirth });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByLabelText("Date of birth"),
+      "dateOfBirth must be in the past.",
+    );
+  });
+
+  it("shows the registered name required message when the field is blank", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillLegalEntity(user, { registeredName: "" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Registered name" }),
+      "registeredName is required.",
+    );
+  });
+
+  it("shows the registered name max-length message when the name is longer than 160 characters", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillLegalEntity(user, { registeredName: "a".repeat(161) });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Registered name" }),
+      "registeredName must be at most 160 characters.",
+    );
+  });
+
+  it("shows the company registration number required message when the field is blank", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillLegalEntity(user, { companyRegistrationNumber: "" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "companyRegistrationNumber is required.",
+    );
+  });
+
+  it("shows the company registration number message for ABC1234", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillLegalEntity(user, { companyRegistrationNumber: "ABC1234" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "companyRegistrationNumber must be 8 alphanumeric characters.",
+    );
+  });
+
+  it("shows the company registration number message for ABC123456", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillLegalEntity(user, { companyRegistrationNumber: "ABC123456" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "companyRegistrationNumber must be 8 alphanumeric characters.",
+    );
+  });
+
+  it("shows the company registration number message for ABCD123!", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillLegalEntity(user, { companyRegistrationNumber: "ABCD123!" });
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "companyRegistrationNumber must be 8 alphanumeric characters.",
+    );
+  });
+
+  it("clears a field error when the corrected form is submitted", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user, { email: "" });
+    await submitParty(user);
+
+    const email = screen.getByRole("textbox", { name: "Email address" });
+    expectFieldMessage(email, "email must be a valid email address.");
+
+    await pasteValue(user, email, "ada@example.com");
+    await submitParty(user);
+
+    expect(email).toBeValid();
+    expect(email).not.toHaveAccessibleDescription();
+  });
+
+  it("does not show inactive-type errors when hidden fields have values", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillNaturalPerson(user);
+    await choosePartyType(user, "Legal Entity");
+    await pasteValue(
+      user,
+      screen.getByRole("textbox", { name: "Registered name" }),
+      "Acme Ltd",
+    );
+    await pasteValue(
+      user,
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "AB123456",
+    );
+    await choosePartyType(user, "Natural Person");
+    await submitParty(user);
+
+    expect(screen.getByRole("textbox", { name: "Email address" })).toBeValid();
+    expect(screen.getByRole("textbox", { name: "Full name" })).toBeValid();
+    expect(screen.getByLabelText("Date of birth")).toBeValid();
+    expect(
+      screen.queryByText("registeredName must not be set for a Natural Person."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "companyRegistrationNumber must not be set for a Natural Person.",
+      ),
+    ).not.toBeInTheDocument();
   });
 });
