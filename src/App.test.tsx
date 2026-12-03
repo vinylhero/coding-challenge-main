@@ -41,4 +41,55 @@ describe("App", () => {
     await user.keyboard("{ArrowDown}{Enter}");
     expect(partyType).toHaveValue("Legal Entity");
   });
+
+  it("fills every Natural Person field and does not show Legal Entity fields", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    const email = screen.getByRole("textbox", { name: "Email address" });
+    const postcode = screen.getByRole("textbox", { name: "Postcode" });
+    const fullName = screen.getByRole("textbox", { name: "Full name" });
+    // type="date" has no implicit ARIA role, so the accessible name comes from the label.
+    const dateOfBirth = screen.getByLabelText("Date of birth");
+
+    expect(screen.getByText("Email address")).toBeVisible();
+    expect(screen.getByText("Postcode")).toBeVisible();
+    expect(screen.getByText("Full name")).toBeVisible();
+    expect(screen.getByText("Date of birth")).toBeVisible();
+    expect(dateOfBirth).toHaveAttribute("type", "date");
+    expect(
+      screen.getByRole("button", { name: "Create party" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("textbox", { name: /registered name/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: /company registration number/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/registered name/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/company registration number/i),
+    ).not.toBeInTheDocument();
+
+    await user.type(email, "ada@example.com");
+    await user.type(postcode, "SW1A 1AA");
+    await user.type(fullName, "Ada Lovelace");
+    await user.type(dateOfBirth, "1815-12-10");
+
+    expect(email).toHaveValue("ada@example.com");
+    expect(postcode).toHaveValue("SW1A 1AA");
+    expect(fullName).toHaveValue("Ada Lovelace");
+    expect(dateOfBirth).toHaveValue("1815-12-10");
+
+    await user.click(screen.getByRole("button", { name: "Create party" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Create party" }),
+    ).toBeInTheDocument();
+    expect(email).toHaveValue("ada@example.com");
+    expect(postcode).toHaveValue("SW1A 1AA");
+    expect(fullName).toHaveValue("Ada Lovelace");
+    expect(dateOfBirth).toHaveValue("1815-12-10");
+  });
 });
