@@ -2,7 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
+import { Provider } from "react-redux";
 import App from "./App.tsx";
+import { createAppStore } from "./store.ts";
 import { theme } from "./theme.ts";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
@@ -18,14 +20,18 @@ if (!root) {
   throw new Error("Root element #root is missing.");
 }
 
+const store = createAppStore();
+
 enableMocking()
   .then(() => {
     createRoot(root).render(
       <StrictMode>
-        <MantineProvider theme={theme}>
-          <Notifications position="top-right" />
-          <App />
-        </MantineProvider>
+        <Provider store={store}>
+          <MantineProvider theme={theme}>
+            <Notifications position="top-right" />
+            <App />
+          </MantineProvider>
+        </Provider>
       </StrictMode>,
     );
   })

@@ -1,0 +1,158 @@
+import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createParty as postParty, type PartyCreate, type PartyCreated } from "./generated";
+
+export interface PartyDraft {
+  partyType: string | null;
+  email: string;
+  postcode: string;
+  fullName: string;
+  dateOfBirth: string;
+  registeredName: string;
+  companyRegistrationNumber: string;
+}
+
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
+export type SubmitStatus = "idle" | "submitting" | "success" | "failure";
+
+export interface PartyState {
+  draft: PartyDraft;
+  status: SubmitStatus;
+  errors: FieldError[];
+}
+
+type DraftTextField =
+  | "email"
+  | "postcode"
+  | "fullName"
+  | "dateOfBirth"
+  | "registeredName"
+  | "companyRegistrationNumber";
+
+interface SubmitRejection {
+  errors?: FieldError[];
+}
+
+const initialState: PartyState = {
+  draft: {
+    partyType: "Natural Person",
+    email: "",
+    postcode: "",
+    fullName: "",
+    dateOfBirth: "",
+    registeredName: "",
+    companyRegistrationNumber: "",
+  },
+  status: "idle",
+  errors: [],
+};
+
+export function partyRequestBody(draft: PartyDraft): PartyCreate | null {
+  if (draft.partyType === "Natural Person") {
+    return {
+      type: draft.partyType,
+      email: draft.email,
+      postcode: draft.postcode,
+      fullName: draft.fullName,
+      dateOfBirth: draft.dateOfBirth,
+    };
+  }
+  if (draft.partyType === "Legal Entity") {
+    return {
+      type: draft.partyType,
+      email: draft.email,
+      postcode: draft.postcode,
+      registeredName: draft.registeredName,
+      companyRegistrationNumber: draft.companyRegistrationNumber,
+    };
+  }
+  return null;
+}
+
+function isFieldError(value: unknown): value is FieldError {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (!("field" in value) || !("message" in value)) {
+    return false;
+  }
+  return typeof value.field === "string" && typeof value.message === "string";
+}
+
+function fieldErrorsFrom(error: unknown): FieldError[] | undefined {
+  if (typeof error !== "object" || error === null || !("errors" in error)) {
+    return undefined;
+  }
+  const { errors } = error;
+  if (!Array.isArray(errors)) {
+    return undefined;
+  }
+  const fieldErrors: FieldError[] = [];
+  for (const item of errors) {
+    if (!isFieldError(item)) {
+      return undefined;
+    }
+    fieldErrors.push({ field: item.field, message: item.message });
+  }
+  return fieldErrors;
+}
+
+export const createParty = createAsyncThunk<
+  PartyCreated,
+  PartyCreate,
+  { rejectValue: SubmitRejection }
+>("party/createParty", async (body, { rejectWithValue }) => {
+  try {
+    const created = await postParty({ body });
+    return created.data;
+  } catch (error: unknown) {
+    const errors = fieldErrorsFrom(error);
+    if (errors !== undefined) {
+      return rejectWithValue({ errors });
+    }
+    return rejectWithValue({});
+  }
+});
+
+const partySlice = createSlice({
+  name: "party",
+  initialState,
+  reducers: {
+    partyTypeChanged(state, action: PayloadAction<string | null>) {
+      state.draft.partyType = action.payload;
+    },
+    draftTextChanged(
+      state,
+      action: PayloadAction<{ field: DraftTextField; value: string }>,
+    ) {
+      state.draft[action.payload.field] = action.payload.value;
+    },
+    clientIssuesStored(state, action: PayloadAction<FieldError[]>) {
+      state.status = "idle";
+      state.errors = action.payload;
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(createParty.pending, (state) => {
+        state.status = "submitting";
+        state.errors = [];
+      })
+      .addCase(createParty.fulfilled, (state) => {
+        state.status = "success";
+        state.errors = [];
+      })
+      .addCase(createParty.rejected, (state, action) => {
+        state.status = "failure";
+        state.errors = action.payload?.errors ?? [];
+      });
+  },
+});
+
+export const { partyTypeChanged, draftTextChanged, clientIssuesStored } =
+  partySlice.actions;
+
+export const partyReducer = partySlice.reducer;

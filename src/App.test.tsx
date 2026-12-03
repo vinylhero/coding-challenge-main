@@ -1,16 +1,34 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
+import { http, HttpResponse } from "msw";
+import { Provider } from "react-redux";
 import App from "./App.tsx";
+import { server } from "./mocks/server.ts";
+import { createAppStore, type AppStore } from "./store.ts";
 import { theme } from "./theme.ts";
 
-function renderApp() {
+function renderApp(): AppStore {
+  const store = createAppStore();
   render(
-    <MantineProvider theme={theme}>
-      <App />
-    </MantineProvider>,
+    <Provider store={store}>
+      <MantineProvider theme={theme}>
+        <App />
+      </MantineProvider>
+    </Provider>,
   );
+  return store;
+}
+
+function parseUnknownJson(text: string): unknown {
+  return JSON.parse(text) as unknown;
+}
+
+function assertRecord(value: unknown): asserts value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Expected the party request body to be an object.");
+  }
 }
 
 async function choosePartyType(
@@ -115,7 +133,11 @@ async function fillLegalEntity(
 }
 
 async function submitParty(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "Create party" }));
+  const button = screen.getByRole("button", { name: "Create party" });
+  await user.click(button);
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
 }
 
 function issueTexts(input: HTMLElement): string[] {
@@ -213,7 +235,7 @@ describe("App", () => {
     expect(fullName).toHaveValue("Ada Lovelace");
     expect(dateOfBirth).toHaveValue("1815-12-10");
 
-    await user.click(screen.getByRole("button", { name: "Create party" }));
+    await submitParty(user);
 
     expect(
       screen.getByRole("heading", { name: "Create party" }),
@@ -262,7 +284,7 @@ describe("App", () => {
     expect(registeredName).toHaveValue("Acme Ltd");
     expect(companyRegistrationNumber).toHaveValue("AB123456");
 
-    await user.click(screen.getByRole("button", { name: "Create party" }));
+    await submitParty(user);
 
     expect(email).toHaveValue("ada@example.com");
     expect(postcode).toHaveValue("SW1A 1AA");
@@ -718,5 +740,254 @@ describe("App", () => {
       screen.getByRole("textbox", { name: "Postcode" }),
       "postcode must be a valid UK postcode.",
     );
+  });
+
+  it("posts the Natural Person example body when the draft still holds Legal Entity values", async () => {
+    const user = userEvent.setup();
+    let posted: unknown;
+    server.use(
+      http.post("*/parties", async ({ request }) => {
+        posted = parseUnknownJson(await request.text());
+        return HttpResponse.json({ id: "party_created" }, { status: 201 });
+      }),
+    );
+    const store = renderApp();
+
+    await fillNaturalPerson(user);
+    await choosePartyType(user, "Legal Entity");
+    await pasteValue(
+      user,
+      screen.getByRole("textbox", { name: "Registered name" }),
+      "Acme Ltd",
+    );
+    await pasteValue(
+      user,
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "AB123456",
+    );
+    await choosePartyType(user, "Natural Person");
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+    await submitParty(user);
+
+    assertRecord(posted);
+    expect(Object.keys(posted)).toEqual([
+      "type",
+      "email",
+      "postcode",
+      "fullName",
+      "dateOfBirth",
+    ]);
+    expect(posted).toEqual({
+      type: "Natural Person",
+      email: "ada@example.com",
+      postcode: "SW1A 1AA",
+      fullName: "Ada Lovelace",
+      dateOfBirth: "1815-12-10",
+    });
+    expect(store.getState().party.status).toBe("success");
+    expect(store.getState().party.draft).toMatchObject({
+      partyType: "Natural Person",
+      fullName: "Ada Lovelace",
+      dateOfBirth: "1815-12-10",
+      registeredName: "Acme Ltd",
+      companyRegistrationNumber: "AB123456",
+    });
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+  });
+
+  it("posts the Legal Entity example body when the draft still holds Natural Person values", async () => {
+    const user = userEvent.setup();
+    let posted: unknown;
+    server.use(
+      http.post("*/parties", async ({ request }) => {
+        posted = parseUnknownJson(await request.text());
+        return HttpResponse.json({ id: "party_created" }, { status: 201 });
+      }),
+    );
+    const store = renderApp();
+
+    await fillNaturalPerson(user);
+    await choosePartyType(user, "Legal Entity");
+    await pasteValue(
+      user,
+      screen.getByRole("textbox", { name: "Registered name" }),
+      "Acme Ltd",
+    );
+    await pasteValue(
+      user,
+      screen.getByRole("textbox", { name: "Company registration number" }),
+      "AB123456",
+    );
+    await submitParty(user);
+
+    assertRecord(posted);
+    expect(Object.keys(posted)).toEqual([
+      "type",
+      "email",
+      "postcode",
+      "registeredName",
+      "companyRegistrationNumber",
+    ]);
+    expect(posted).toEqual({
+      type: "Legal Entity",
+      email: "ada@example.com",
+      postcode: "SW1A 1AA",
+      registeredName: "Acme Ltd",
+      companyRegistrationNumber: "AB123456",
+    });
+    expect(store.getState().party.status).toBe("success");
+    expect(store.getState().party.draft).toMatchObject({
+      partyType: "Legal Entity",
+      fullName: "Ada Lovelace",
+      dateOfBirth: "1815-12-10",
+      registeredName: "Acme Ltd",
+      companyRegistrationNumber: "AB123456",
+    });
+    expect(screen.getByRole("textbox", { name: "Registered name" })).toHaveValue(
+      "Acme Ltd",
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Company registration number" }),
+    ).toHaveValue("AB123456");
+  });
+
+  it("stores the 400 field errors without clearing the draft", async () => {
+    const user = userEvent.setup();
+    const fieldErrors = [
+      { field: "email", message: "email must be a valid email address." },
+      { field: "fullName", message: "fullName must be at most 140 characters." },
+    ];
+    server.use(
+      http.post("*/parties", () =>
+        HttpResponse.json({ errors: fieldErrors }, { status: 400 }),
+      ),
+    );
+    const store = renderApp();
+
+    await fillNaturalPerson(user);
+    await submitParty(user);
+
+    expect(store.getState().party.status).toBe("failure");
+    expect(store.getState().party.errors).toEqual(fieldErrors);
+    expect(store.getState().party.draft).toEqual({
+      partyType: "Natural Person",
+      email: "ada@example.com",
+      postcode: "SW1A 1AA",
+      fullName: "Ada Lovelace",
+      dateOfBirth: "1815-12-10",
+      registeredName: "",
+      companyRegistrationNumber: "",
+    });
+    expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
+      "ada@example.com",
+    );
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Email address" }),
+      "email must be a valid email address.",
+    );
+  });
+
+  it("records failure without field errors when the server returns 500 and leaves the draft", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/parties", () =>
+        HttpResponse.json({ message: "Server error" }, { status: 500 }),
+      ),
+    );
+    const store = renderApp();
+
+    await fillNaturalPerson(user);
+    await submitParty(user);
+
+    expect(store.getState().party.status).toBe("failure");
+    expect(store.getState().party.errors).toEqual([]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
+      "ada@example.com",
+    );
+    expect(screen.getByRole("textbox", { name: "Email address" })).toBeValid();
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+    expect(store.getState().party.draft).toMatchObject({
+      email: "ada@example.com",
+      fullName: "Ada Lovelace",
+      dateOfBirth: "1815-12-10",
+    });
+  });
+
+  it("stores client validation issues and does not post", async () => {
+    const user = userEvent.setup();
+    let posts = 0;
+    server.use(
+      http.post("*/parties", () => {
+        posts += 1;
+        return HttpResponse.json({ id: "party_unexpected" }, { status: 201 });
+      }),
+    );
+    const store = renderApp();
+
+    await fillNaturalPerson(user, { email: "" });
+    await submitParty(user);
+
+    expect(posts).toBe(0);
+    expect(store.getState().party.status).toBe("idle");
+    expect(store.getState().party.draft.email).toBe("");
+    expect(store.getState().party.draft.fullName).toBe("Ada Lovelace");
+    expect(store.getState().party.errors).toEqual(
+      expect.arrayContaining([
+        { field: "email", message: "email must be a valid email address." },
+      ]),
+    );
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+  });
+
+  it("disables Create party while the request is in flight", async () => {
+    const user = userEvent.setup();
+    let releaseRequest: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    server.use(
+      http.post("*/parties", async () => {
+        await gate;
+        return HttpResponse.json({ id: "party_held" }, { status: 201 });
+      }),
+    );
+    const store = renderApp();
+
+    await fillNaturalPerson(user);
+    const button = screen.getByRole("button", { name: "Create party" });
+    expect(button).toBeEnabled();
+
+    const submitted = user.click(button);
+    await waitFor(() => {
+      expect(button).toBeDisabled();
+    });
+    expect(store.getState().party.status).toBe("submitting");
+    expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
+      "ada@example.com",
+    );
+
+    releaseRequest();
+    await submitted;
+    await waitFor(() => {
+      expect(store.getState().party.status).toBe("success");
+    });
+    expect(button).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
+      "ada@example.com",
+    );
+    expect(store.getState().party.draft.fullName).toBe("Ada Lovelace");
   });
 });

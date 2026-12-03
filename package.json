@@ -17,8 +17,10 @@
     "@mantine/core": "^9.8.2",
     "@mantine/hooks": "^9.8.2",
     "@mantine/notifications": "^9.8.2",
+    "@reduxjs/toolkit": "^2.15.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-redux": "^9.3.1"
   },
   "devDependencies": {
     "@eslint-react/eslint-plugin": "^5.30.6",

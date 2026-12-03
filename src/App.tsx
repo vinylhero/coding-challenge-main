@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, type ReactNode, type SubmitEvent } from "react";
 import {
   Alert,
   Anchor,
@@ -12,40 +12,16 @@ import {
   Title,
 } from "@mantine/core";
 import { partyFieldIssues, type PartyIssue } from "./partySchema.ts";
+import {
+  clientIssuesStored,
+  createParty,
+  draftTextChanged,
+  partyRequestBody,
+  partyTypeChanged,
+} from "./partySlice.ts";
+import { useAppDispatch, useAppSelector } from "./store.ts";
 
 const partyTypes = ["Natural Person", "Legal Entity"];
-
-interface PartyDraft {
-  partyType: string | null;
-  email: string;
-  postcode: string;
-  fullName: string;
-  dateOfBirth: string;
-  registeredName: string;
-  companyRegistrationNumber: string;
-}
-
-function validationBody(draft: PartyDraft): Record<string, string> | null {
-  if (draft.partyType === "Natural Person") {
-    return {
-      type: draft.partyType,
-      email: draft.email,
-      postcode: draft.postcode,
-      fullName: draft.fullName,
-      dateOfBirth: draft.dateOfBirth,
-    };
-  }
-  if (draft.partyType === "Legal Entity") {
-    return {
-      type: draft.partyType,
-      email: draft.email,
-      postcode: draft.postcode,
-      registeredName: draft.registeredName,
-      companyRegistrationNumber: draft.companyRegistrationNumber,
-    };
-  }
-  return null;
-}
 
 function messagesFor(issues: readonly PartyIssue[], field: string): string[] {
   return issues
@@ -113,28 +89,29 @@ function SummaryAlert({ issues }: { issues: readonly PartyIssue[] }) {
 }
 
 export default function App() {
-  const [partyType, setPartyType] = useState<string | null>("Natural Person");
-  const [email, setEmail] = useState("");
-  const [postcode, setPostcode] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [registeredName, setRegisteredName] = useState("");
-  const [companyRegistrationNumber, setCompanyRegistrationNumber] =
-    useState("");
-  const [issues, setIssues] = useState<PartyIssue[]>([]);
+  const dispatch = useAppDispatch();
+  const draft = useAppSelector((state) => state.party.draft);
+  const status = useAppSelector((state) => state.party.status);
+  const issues = useAppSelector((state) => state.party.errors);
+  const { partyType, email, postcode, fullName, dateOfBirth, registeredName, companyRegistrationNumber } =
+    draft;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const body = validationBody({
-      partyType,
-      email,
-      postcode,
-      fullName,
-      dateOfBirth,
-      registeredName,
-      companyRegistrationNumber,
-    });
-    setIssues(body === null ? [] : partyFieldIssues(body));
+    if (status === "submitting") {
+      return;
+    }
+    const body = partyRequestBody(draft);
+    if (body === null) {
+      dispatch(clientIssuesStored([]));
+      return;
+    }
+    const nextIssues = partyFieldIssues(body);
+    if (nextIssues.length > 0) {
+      dispatch(clientIssuesStored(nextIssues));
+      return;
+    }
+    void dispatch(createParty(body));
   }
 
   const showNaturalPersonFields = partyType === "Natural Person";
@@ -160,7 +137,9 @@ export default function App() {
               label="Party type"
               data={partyTypes}
               value={partyType}
-              onChange={setPartyType}
+              onChange={(value) => {
+                dispatch(partyTypeChanged(value));
+              }}
               allowDeselect={false}
             />
             {showNaturalPersonFields || showLegalEntityFields ? (
@@ -172,7 +151,12 @@ export default function App() {
                   value={email}
                   error={fieldError(emailMessages)}
                   onChange={(event) => {
-                    setEmail(event.currentTarget.value);
+                    dispatch(
+                      draftTextChanged({
+                        field: "email",
+                        value: event.currentTarget.value,
+                      }),
+                    );
                   }}
                 />
                 <TextInput
@@ -181,7 +165,12 @@ export default function App() {
                   value={postcode}
                   error={fieldError(postcodeMessages)}
                   onChange={(event) => {
-                    setPostcode(event.currentTarget.value);
+                    dispatch(
+                      draftTextChanged({
+                        field: "postcode",
+                        value: event.currentTarget.value,
+                      }),
+                    );
                   }}
                 />
                 {showNaturalPersonFields ? (
@@ -192,7 +181,12 @@ export default function App() {
                       value={fullName}
                       error={fieldError(fullNameMessages)}
                       onChange={(event) => {
-                        setFullName(event.currentTarget.value);
+                        dispatch(
+                          draftTextChanged({
+                            field: "fullName",
+                            value: event.currentTarget.value,
+                          }),
+                        );
                       }}
                     />
                     <TextInput
@@ -202,7 +196,12 @@ export default function App() {
                       value={dateOfBirth}
                       error={fieldError(dateOfBirthMessages)}
                       onChange={(event) => {
-                        setDateOfBirth(event.currentTarget.value);
+                        dispatch(
+                          draftTextChanged({
+                            field: "dateOfBirth",
+                            value: event.currentTarget.value,
+                          }),
+                        );
                       }}
                     />
                   </>
@@ -214,7 +213,12 @@ export default function App() {
                       value={registeredName}
                       error={fieldError(registeredNameMessages)}
                       onChange={(event) => {
-                        setRegisteredName(event.currentTarget.value);
+                        dispatch(
+                          draftTextChanged({
+                            field: "registeredName",
+                            value: event.currentTarget.value,
+                          }),
+                        );
                       }}
                     />
                     <TextInput
@@ -223,12 +227,19 @@ export default function App() {
                       value={companyRegistrationNumber}
                       error={fieldError(companyRegistrationNumberMessages)}
                       onChange={(event) => {
-                        setCompanyRegistrationNumber(event.currentTarget.value);
+                        dispatch(
+                          draftTextChanged({
+                            field: "companyRegistrationNumber",
+                            value: event.currentTarget.value,
+                          }),
+                        );
                       }}
                     />
                   </>
                 )}
-                <Button type="submit">Create party</Button>
+                <Button type="submit" disabled={status === "submitting"}>
+                  Create party
+                </Button>
               </>
             ) : null}
           </Stack>
