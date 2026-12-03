@@ -4,3 +4,16 @@ body {
   background-color: var(--mantine-color-sepia-0);
   color: var(--mantine-color-bark-8);
 }
+
+.party-summary-alert:focus {
+  outline: 2px solid var(--mantine-color-bark-8);
+  outline-offset: 3px;
+}
+
+.party-summary-alert a {
+  color: var(--mantine-color-bark-9);
+  line-height: 24px;
+  padding-block: 2.5px;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

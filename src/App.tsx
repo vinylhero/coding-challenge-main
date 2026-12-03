@@ -1,8 +1,11 @@
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import {
+  Alert,
+  Anchor,
   Box,
   Button,
   Container,
+  List,
   Select,
   Stack,
   TextInput,
@@ -65,6 +68,50 @@ function fieldError(messages: readonly string[]): ReactNode {
   return <FieldError messages={messages} />;
 }
 
+function focusLinkedField(field: string) {
+  const element = document.getElementById(field);
+  if (element instanceof HTMLElement) {
+    element.focus();
+  }
+}
+
+function SummaryAlert({ issues }: { issues: readonly PartyIssue[] }) {
+  const alertRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    alertRef.current?.focus();
+  }, [issues]);
+
+  return (
+    <Alert
+      ref={alertRef}
+      role="alert"
+      tabIndex={-1}
+      color="ember"
+      variant="light"
+      title="There is a problem"
+      className="party-summary-alert"
+    >
+      <List spacing="sm" type="ordered">
+        {issues.map((issue, index) => (
+          <List.Item key={`${issue.field}:${issue.message}:${String(index)}`}>
+            <Anchor
+              href={`#${issue.field}`}
+              c="bark.9"
+              underline="always"
+              onClick={() => {
+                focusLinkedField(issue.field);
+              }}
+            >
+              {issue.message}
+            </Anchor>
+          </List.Item>
+        ))}
+      </List>
+    </Alert>
+  );
+}
+
 export default function App() {
   const [partyType, setPartyType] = useState<string | null>("Natural Person");
   const [email, setEmail] = useState("");
@@ -107,6 +154,7 @@ export default function App() {
       <Container>
         <form onSubmit={handleSubmit} noValidate>
           <Stack gap="md">
+            {issues.length > 0 ? <SummaryAlert issues={issues} /> : null}
             <Title order={1}>Create party</Title>
             <Select
               label="Party type"
@@ -118,6 +166,7 @@ export default function App() {
             {showNaturalPersonFields || showLegalEntityFields ? (
               <>
                 <TextInput
+                  id="email"
                   label="Email address"
                   type="email"
                   value={email}
@@ -127,6 +176,7 @@ export default function App() {
                   }}
                 />
                 <TextInput
+                  id="postcode"
                   label="Postcode"
                   value={postcode}
                   error={fieldError(postcodeMessages)}
@@ -137,6 +187,7 @@ export default function App() {
                 {showNaturalPersonFields ? (
                   <>
                     <TextInput
+                      id="fullName"
                       label="Full name"
                       value={fullName}
                       error={fieldError(fullNameMessages)}
@@ -145,6 +196,7 @@ export default function App() {
                       }}
                     />
                     <TextInput
+                      id="dateOfBirth"
                       label="Date of birth"
                       type="date"
                       value={dateOfBirth}
@@ -157,6 +209,7 @@ export default function App() {
                 ) : (
                   <>
                     <TextInput
+                      id="registeredName"
                       label="Registered name"
                       value={registeredName}
                       error={fieldError(registeredNameMessages)}
@@ -165,6 +218,7 @@ export default function App() {
                       }}
                     />
                     <TextInput
+                      id="companyRegistrationNumber"
                       label="Company registration number"
                       value={companyRegistrationNumber}
                       error={fieldError(companyRegistrationNumberMessages)}
