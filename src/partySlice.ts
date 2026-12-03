@@ -34,6 +34,7 @@ type DraftTextField =
 
 interface SubmitRejection {
   errors?: FieldError[];
+  message?: string;
 }
 
 const initialState: PartyState = {
@@ -100,6 +101,17 @@ function fieldErrorsFrom(error: unknown): FieldError[] | undefined {
   return fieldErrors;
 }
 
+function messageFrom(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("message" in error)) {
+    return undefined;
+  }
+  const { message } = error;
+  if (typeof message !== "string" || message === "") {
+    return undefined;
+  }
+  return message;
+}
+
 export const createParty = createAsyncThunk<
   PartyCreated,
   PartyCreate,
@@ -112,6 +124,10 @@ export const createParty = createAsyncThunk<
     const errors = fieldErrorsFrom(error);
     if (errors !== undefined) {
       return rejectWithValue({ errors });
+    }
+    const message = messageFrom(error);
+    if (message !== undefined) {
+      return rejectWithValue({ message });
     }
     return rejectWithValue({});
   }

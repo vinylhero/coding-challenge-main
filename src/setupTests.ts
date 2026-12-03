@@ -35,6 +35,7 @@ Object.defineProperty(window, "matchMedia", {
 });
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { notifications } from "@mantine/notifications";
 import { server } from "./mocks/server";
 import { client } from "./generated/client.gen";
 
@@ -46,7 +47,10 @@ client.setConfig({ baseUrl: "http://localhost/api" });
 // vite.config.ts doesn't set test.globals, so RTL's automatic per-test cleanup
 // is never installed. Register it centrally here so the DOM is torn down between
 // tests and multi-render test files don't accumulate stale nodes.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  notifications.clean();
+});
 
 // Start the mock backend once, reset any per-test handler overrides between
 // tests, and tear down at the end. Unhandled requests error so a missing mock

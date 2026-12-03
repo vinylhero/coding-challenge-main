@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
+import { Notifications, notifications } from "@mantine/notifications";
 import { http, HttpResponse } from "msw";
 import { Provider } from "react-redux";
 import App from "./App.tsx";
@@ -10,15 +11,41 @@ import { createAppStore, type AppStore } from "./store.ts";
 import { theme } from "./theme.ts";
 
 function renderApp(): AppStore {
+  notifications.clean();
   const store = createAppStore();
   render(
     <Provider store={store}>
       <MantineProvider theme={theme}>
+        <Notifications position="top-right" />
         <App />
       </MantineProvider>
     </Provider>,
   );
   return store;
+}
+
+function mockPrefersReducedMotion(matches: boolean): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(window, "matchMedia");
+  function matchMedia(query: string) {
+    return {
+      matches: query === "(prefers-reduced-motion: reduce)" ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  }
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: matchMedia,
+  });
+  return () => {
+    if (descriptor !== undefined) {
+      Object.defineProperty(window, "matchMedia", descriptor);
+    }
+  };
 }
 
 function parseUnknownJson(text: string): unknown {
@@ -704,7 +731,9 @@ describe("App", () => {
     await fillNaturalPerson(user);
     await submitParty(user);
 
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("alert", { name: "There is a problem" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Email address" })).toBeValid();
     expect(screen.getByRole("textbox", { name: "Postcode" })).toBeValid();
@@ -908,7 +937,9 @@ describe("App", () => {
 
     expect(store.getState().party.status).toBe("failure");
     expect(store.getState().party.errors).toEqual([]);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("alert", { name: "There is a problem" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
       "ada@example.com",
     );
@@ -989,5 +1020,149 @@ describe("App", () => {
       "ada@example.com",
     );
     expect(store.getState().party.draft.fullName).toBe("Ada Lovelace");
+  });
+
+  it("shows a success notification and fireworks after a valid create", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await fillNaturalPerson(user);
+    await submitParty(user);
+
+    expect(
+      await screen.findByRole("alert", { name: /The party was created/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("party-fireworks")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("alert", { name: "There is a problem" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
+      "ada@example.com",
+    );
+    expect(screen.getByRole("textbox", { name: "Email address" })).toBeValid();
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+  });
+
+  it("shows the taken email on the field, in the alert, and in a notification", async () => {
+    const user = userEvent.setup();
+    const message = "A party with this email already exists.";
+    renderApp();
+
+    await fillNaturalPerson(user, { email: "taken@example.com" });
+    await submitParty(user);
+
+    const email = screen.getByRole("textbox", { name: "Email address" });
+    expectFieldMessage(email, message);
+    expect(email).toHaveValue("taken@example.com");
+    expect(screen.getByRole("textbox", { name: "Postcode" })).toHaveValue(
+      "SW1A 1AA",
+    );
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+
+    const alert = screen.getByRole("alert", { name: "There is a problem" });
+    const link = screen.getByRole("link", { name: message });
+    expect(alert).toContainElement(link);
+    expect(link).toHaveAttribute("href", "#email");
+    expect(alert).toHaveTextContent(message);
+    expect(screen.getByRole("alert", { name: message })).toHaveTextContent(
+      message,
+    );
+  });
+
+  it("shows a Server error notification without a summary alert when the server returns 500", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/parties", () =>
+        HttpResponse.json({ message: "Server error" }, { status: 500 }),
+      ),
+    );
+    renderApp();
+
+    await fillNaturalPerson(user);
+    await submitParty(user);
+
+    const notification = await screen.findByRole("alert", {
+      name: /Server error/,
+    });
+    expect(notification).toHaveTextContent(/^Server error$/);
+    expect(
+      screen.queryByRole("alert", { name: "There is a problem" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    const email = screen.getByRole("textbox", { name: "Email address" });
+    expect(email).toHaveValue("ada@example.com");
+    expect(email).toBeValid();
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1815-12-10");
+  });
+
+  it("paints each 400 field message onto its control", async () => {
+    const user = userEvent.setup();
+    const fieldErrors = [
+      { field: "email", message: "email is not on the allow list." },
+      { field: "fullName", message: "fullName contains a blocked term." },
+    ];
+    server.use(
+      http.post("*/parties", () =>
+        HttpResponse.json({ errors: fieldErrors }, { status: 400 }),
+      ),
+    );
+    renderApp();
+
+    await fillNaturalPerson(user);
+    await submitParty(user);
+
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Email address" }),
+      "email is not on the allow list.",
+    );
+    expectFieldMessage(
+      screen.getByRole("textbox", { name: "Full name" }),
+      "fullName contains a blocked term.",
+    );
+    expect(
+      screen.getByRole("link", { name: "email is not on the allow list." }),
+    ).toHaveAttribute("href", "#email");
+    expect(
+      screen.getByRole("link", { name: "fullName contains a blocked term." }),
+    ).toHaveAttribute("href", "#fullName");
+    const notification = screen.getByRole("alert", {
+      name: /email is not on the allow list/,
+    });
+    expect(notification).toHaveTextContent("email is not on the allow list.");
+    expect(notification).toHaveTextContent(
+      "fullName contains a blocked term.",
+    );
+    expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue(
+      "ada@example.com",
+    );
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveValue(
+      "Ada Lovelace",
+    );
+  });
+
+  it("does not render fireworks when reduced motion is preferred", async () => {
+    const user = userEvent.setup();
+    const restore = mockPrefersReducedMotion(true);
+    try {
+      renderApp();
+      await fillNaturalPerson(user);
+      await submitParty(user);
+
+      expect(
+        await screen.findByRole("alert", { name: /The party was created/ }),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("party-fireworks")).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 });

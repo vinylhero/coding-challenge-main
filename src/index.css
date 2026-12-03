@@ -17,3 +17,13 @@ body {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
+
+.party-fireworks {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 350;
+  width: min(280px, 100vw);
+  height: 220px;
+  pointer-events: none;
+}

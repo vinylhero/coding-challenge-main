@@ -11,13 +11,16 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { partyFieldIssues, type PartyIssue } from "./partySchema.ts";
+import { PartyFireworks } from "./PartyFireworks.tsx";
 import {
   clientIssuesStored,
   createParty,
   draftTextChanged,
   partyRequestBody,
   partyTypeChanged,
+  type FieldError,
 } from "./partySlice.ts";
 import { useAppDispatch, useAppSelector } from "./store.ts";
 
@@ -49,6 +52,62 @@ function focusLinkedField(field: string) {
   if (element instanceof HTMLElement) {
     element.focus();
   }
+}
+
+const notificationClose = { "aria-label": "Dismiss notification" } as const;
+
+function FailureMessages({ errors }: { errors: readonly FieldError[] }) {
+  return (
+    <Stack gap="xs">
+      {errors.map((error, index) => (
+        <span key={`${error.field}:${error.message}:${String(index)}`}>
+          {error.message}
+        </span>
+      ))}
+    </Stack>
+  );
+}
+
+const createdMessage = "The party was created.";
+
+function showCreatedNotification() {
+  notifications.show({
+    title: "Party created",
+    message: createdMessage,
+    "aria-label": createdMessage,
+    color: "ember",
+    position: "top-right",
+    autoClose: 8000,
+    closeButtonProps: notificationClose,
+  });
+}
+
+function showFailureNotification(
+  rejection: { errors?: readonly FieldError[]; message?: string } | undefined,
+) {
+  const errors = rejection?.errors ?? [];
+  if (errors.length > 0) {
+    const message = errors.map((error) => error.message).join(" ");
+    notifications.show({
+      title: "Could not create the party",
+      message: <FailureMessages errors={errors} />,
+      "aria-label": message,
+      color: "bark",
+      position: "top-right",
+      autoClose: 8000,
+      closeButtonProps: notificationClose,
+    });
+    return;
+  }
+  const message = rejection?.message ?? "Server error";
+  notifications.show({
+    message,
+    "aria-label": message,
+    color: "bark",
+    position: "top-right",
+    autoClose: 8000,
+    closeButtonProps: notificationClose,
+  });
 }
 
 function SummaryAlert({ issues }: { issues: readonly PartyIssue[] }) {
@@ -111,7 +170,15 @@ export default function App() {
       dispatch(clientIssuesStored(nextIssues));
       return;
     }
-    void dispatch(createParty(body));
+    void dispatch(createParty(body)).then((action) => {
+      if (createParty.fulfilled.match(action)) {
+        showCreatedNotification();
+        return;
+      }
+      if (createParty.rejected.match(action)) {
+        showFailureNotification(action.payload);
+      }
+    });
   }
 
   const showNaturalPersonFields = partyType === "Natural Person";
@@ -245,6 +312,7 @@ export default function App() {
           </Stack>
         </form>
       </Container>
+      {status === "success" ? <PartyFireworks /> : null}
     </Box>
   );
 }
