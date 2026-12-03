@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import { Provider } from "react-redux";
-import App from "./App.tsx";
+import App from "./components/App.tsx";
 import { createAppStore } from "./store.ts";
 import { theme } from "./theme.ts";
 import "@mantine/core/styles.css";

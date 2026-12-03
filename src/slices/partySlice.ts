@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { createParty as postParty, type PartyCreate, type PartyCreated } from "./generated";
+import { createParty as postParty, type PartyCreate, type PartyCreated } from "../generated";
 
 export interface PartyDraft {
   partyType: string | null;
@@ -22,9 +22,10 @@ export interface PartyState {
   draft: PartyDraft;
   status: SubmitStatus;
   errors: FieldError[];
+  summaryFocus: number;
 }
 
-type DraftTextField =
+export type DraftTextField =
   | "email"
   | "postcode"
   | "fullName"
@@ -49,6 +50,7 @@ const initialState: PartyState = {
   },
   status: "idle",
   errors: [],
+  summaryFocus: 0,
 };
 
 export function partyRequestBody(draft: PartyDraft): PartyCreate | null {
@@ -138,7 +140,21 @@ const partySlice = createSlice({
   initialState,
   reducers: {
     partyTypeChanged(state, action: PayloadAction<string | null>) {
+      if (state.status === "submitting") {
+        return;
+      }
+      if (state.draft.partyType === action.payload) {
+        return;
+      }
       state.draft.partyType = action.payload;
+      state.draft.email = "";
+      state.draft.postcode = "";
+      state.draft.fullName = "";
+      state.draft.dateOfBirth = "";
+      state.draft.registeredName = "";
+      state.draft.companyRegistrationNumber = "";
+      state.errors = [];
+      state.status = "idle";
     },
     draftTextChanged(
       state,
@@ -146,9 +162,17 @@ const partySlice = createSlice({
     ) {
       state.draft[action.payload.field] = action.payload.value;
     },
+    fieldTouched(state, action: PayloadAction<DraftTextField>) {
+      state.errors = state.errors.filter(
+        (error) => error.field !== action.payload,
+      );
+    },
     clientIssuesStored(state, action: PayloadAction<FieldError[]>) {
       state.status = "idle";
       state.errors = action.payload;
+      if (action.payload.length > 0) {
+        state.summaryFocus += 1;
+      }
     },
   },
   extraReducers: (builder) => {
@@ -164,11 +188,18 @@ const partySlice = createSlice({
       .addCase(createParty.rejected, (state, action) => {
         state.status = "failure";
         state.errors = action.payload?.errors ?? [];
+        if (state.errors.length > 0) {
+          state.summaryFocus += 1;
+        }
       });
   },
 });
 
-export const { partyTypeChanged, draftTextChanged, clientIssuesStored } =
-  partySlice.actions;
+export const {
+  partyTypeChanged,
+  draftTextChanged,
+  fieldTouched,
+  clientIssuesStored,
+} = partySlice.actions;
 
 export const partyReducer = partySlice.reducer;

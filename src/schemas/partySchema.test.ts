@@ -11,7 +11,7 @@ function naturalPerson(
     email: "ada@example.com",
     postcode: "SW1A 1AA",
     fullName: "Ada Lovelace",
-    dateOfBirth: "1815-12-10",
+    dateOfBirth: "1900-01-01",
     ...overrides,
   };
 }
@@ -166,6 +166,18 @@ describe("partyFieldIssues", () => {
     expect(partyFieldIssues(naturalPerson({ dateOfBirth }))).toEqual([
       { field: "dateOfBirth", message: "dateOfBirth must be in the past." },
     ]);
+  });
+
+  it("rejects a date of birth before 1900", () => {
+    expect(partyFieldIssues(naturalPerson({ dateOfBirth: "1899-12-31" }))).toEqual(
+      [{ field: "dateOfBirth", message: "dateOfBirth must be after 1900." }],
+    );
+  });
+
+  it("accepts a date of birth of 1900-01-01", () => {
+    expect(partyFieldIssues(naturalPerson({ dateOfBirth: "1900-01-01" }))).toEqual(
+      [],
+    );
   });
 
   it("rejects a missing registered name", () => {

@@ -1,6 +1,6 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { useDispatch, useSelector } from "react-redux";
-import { partyReducer } from "./partySlice.ts";
+import { partyReducer } from "./slices/partySlice.ts";
 
 export function createAppStore() {
   return configureStore({

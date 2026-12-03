@@ -3,6 +3,7 @@ import { z } from "zod";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UK_POSTCODE_RE = /^[A-Za-z]{1,2}\d[A-Za-z\d]?\s?\d[A-Za-z]{2}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const EARLIEST_DATE_OF_BIRTH = "1900-01-01";
 const COMPANY_REG_RE = /^[A-Za-z0-9]{8}$/;
 
 function isPresent(value: string | undefined): value is string {
@@ -49,6 +50,8 @@ export const partySchema = z
         add("dateOfBirth", "dateOfBirth must be a real date.");
       } else if (Date.parse(data.dateOfBirth) >= Date.now()) {
         add("dateOfBirth", "dateOfBirth must be in the past.");
+      } else if (data.dateOfBirth < EARLIEST_DATE_OF_BIRTH) {
+        add("dateOfBirth", "dateOfBirth must be after 1900.");
       }
 
       if (isPresent(data.registeredName)) {

@@ -69,3 +69,36 @@ Earlier projects used Nx and a smart/dumb split for Angular components. The usua
 
 A separate agent then reviewed `plan.md` against `CHALLENGE.md` to check the plan followed the brief. The usual flow for this process is research, then solution design, then execution planning, then implementation.
 
+## 8. Implement task by task, and review at the end
+
+**Date:** 3 December 2026
+
+Implementation follows the plan one element at a time. An agent builds each piece and commits it once the established checks are green. The results get a review at the end of the plan.
+
+In an Angular project, that review would happen before each commit so the agent stayed aligned with personal standards. This is React, so the agent proceeds without that pre-commit review, to save time.
+
+The instructions were not specific enough about componentising. That split happens after the plan completes.
+
+## 9. Abstract components once the forms work
+
+**Date:** 3 December 2026
+
+The forms now behave as expected, so the next step is to abstract them into components.
+
+## 10. Form behaviour preferences
+
+**Date:** 3 December 2026
+
+- Switching between Natural Person and Legal Entity clears the form.
+- After submit marks a field invalid, touching that input clears its validation state.
+- While the Redux request is in flight, the screen shows a saving state. The Create Party button is blocked so it cannot be submitted again: it is greyed out and shows a spinner.
+- The validation alert sits at the top of the form, above the first input.
+
+A further cleanup pass made the components match what was expected. The date of birth control uses 1900 as its base year, which is a sensible lower bound.
+
+## 11. Review the finished code
+
+**Date:** 3 December 2026
+
+The code was reviewed with an agent to confirm the challenge was complete. Each piece was then evaluated so it was clear what that piece was doing.
+
