@@ -122,7 +122,7 @@ export function createHandlers(networkDelay = 0) {
     http.post("*/parties", async ({ request }) => {
       await delay(networkDelay);
 
-      let body: unknown = {};
+      let body: unknown;
       try {
         body = await request.json();
       } catch {
