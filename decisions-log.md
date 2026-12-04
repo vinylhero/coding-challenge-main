@@ -102,3 +102,16 @@ A further cleanup pass made the components match what was expected. The date of 
 
 The code was reviewed with an agent to confirm the challenge was complete. Each piece was then evaluated so it was clear what that piece was doing.
 
+## 12. Further work after review
+
+**Date:** 4 December 2026
+
+Immediate notes from reviewing the finished code. None of this blocks the challenge; it is what I would change with more time.
+
+- TypeScript documentation would help, even in a production-shaped step. Short docs on the pieces would explain what each one is for.
+- The agent first put `PartyTypeSelect` inside the forms. I moved it out after the initial implementation, but some coupling is still there. I would isolate it. `CreatePartyButton` is more closely tied to the form, so it can stay where it is, and using it in more than one place is fine.
+- `PartyTextField` would previously have been split by type into distinct component functions, which gives tighter control of the design. Mantine made that split unnecessary: `TextInput` already handles the field design, the validation display, and the different input types.
+- Some `unknown` types are wider than they need to be. `partyFieldIssues` takes `value` as `unknown`, and that parameter could be `PartyCreate`. I would tighten that in a later pass.
+- I would normally split the code into feature, ui, util, and data-access libraries. In Nx I would also turn on `enforce-boundaries` so those libraries cannot reach into each other freely.
+- `superRefine` on `PartySchema` is doing too much in one place. I would break that method up.
+
